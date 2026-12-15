@@ -7,6 +7,8 @@
 //  2. Every stat on the item that is on the list and above its minimum gets a
 //     score = weight x roll quality (from the mod tier, T1 best).
 //  3. The best MAX_CHECKED stats are checked, everything else is unchecked.
+//     Their search minimums are rounded down where a small drop does not
+//     matter (see ROUND_DOWN), and kept exact where it does.
 //  4. If nothing on the item is valuable, the normal Exiled Exchange 2
 //     defaults are kept, so the search still works.
 
@@ -119,6 +121,84 @@ const WEAPON_DPS = [
   v("Elemental DPS: #", 8, 150, "dps"),
 ];
 const WEAPON_LOCAL_CRIT = v("#% to Critical Hit Chance", 3, 3);
+
+// ---- search minimums ---------------------------------------------------------
+// How far below the item's own roll the search may go, to see a wider range of
+// prices. A number rounds the minimum DOWN to that step (fire res 35 -> 30,
+// life 87 -> 80). 0 means "search the exact value" for stats where a small drop
+// changes the price a lot (movement speed 30 -> 25 is a different item).
+// Stats not listed keep Exiled Exchange's normal minimum.
+// The minimum never goes below the stat's "valuable" threshold above.
+export const ROUND_DOWN: Record<string, number> = {
+  // exact
+  "#% increased Movement Speed": 0,
+  "# to Level of all Skills": 0,
+  "# to Level of all Spell Skills": 0,
+  "# to Level of all Fire Spell Skills": 0,
+  "# to Level of all Cold Spell Skills": 0,
+  "# to Level of all Lightning Spell Skills": 0,
+  "# to Level of all Chaos Spell Skills": 0,
+  "# to Level of all Physical Spell Skills": 0,
+  "# to Level of all Minion Skills": 0,
+  "# to Level of all Melee Skills": 0,
+  "# to Level of all Projectile Skills": 0,
+  "# to Level of all Attack Skills": 0,
+  "#% increased Cast Speed": 0,
+  "#% increased Attack Speed": 0,
+  "Gain #% of Damage as Extra Fire Damage": 0,
+  "Gain #% of Damage as Extra Cold Damage": 0,
+  "Gain #% of Damage as Extra Lightning Damage": 0,
+  "Gain #% of Damage as Extra Chaos Damage": 0,
+  "Gain #% of Damage as Extra Physical Damage": 0,
+  "Gain #% of Damage as Extra Damage of all Elements": 0,
+  // round down
+  "+# total maximum Life": 10,
+  "#% total Elemental Resistance": 10,
+  "#% total to Chaos Resistance": 5,
+  "+# total maximum Energy Shield": 10,
+  "#% total increased maximum Energy Shield": 10,
+  "#% increased Rarity of Items found": 5,
+  "# to Spirit": 5,
+  "#% increased Spirit": 5,
+  "+# total to all Attributes": 5,
+  "+# total to Strength": 5,
+  "+# total to Dexterity": 5,
+  "+# total to Intelligence": 5,
+  "+# total maximum Mana": 10,
+  "Armour: #": 50,
+  "Evasion Rating: #": 50,
+  "Energy Shield: #": 20,
+  "#% increased Spell Damage": 10,
+  "#% increased Fire Damage": 10,
+  "#% increased Cold Damage": 10,
+  "#% increased Lightning Damage": 10,
+  "#% increased Chaos Damage": 10,
+  "#% increased Critical Hit Chance for Spells": 10,
+  "#% increased Critical Spell Damage Bonus": 5,
+  "#% increased Critical Hit Chance": 5,
+  "#% increased Critical Damage Bonus": 5,
+  "#% increased Critical Hit Chance for Attacks": 5,
+  "#% increased Critical Damage Bonus for Attack Damage": 5,
+  "# to Accuracy Rating": 50,
+  "#% increased Projectile Damage": 10,
+  "#% increased Projectile Speed": 10,
+  "Physical DPS: #": 10,
+  "Total DPS: #": 10,
+  "Elemental DPS: #": 10,
+  "#% to Critical Hit Chance": 0.5,
+};
+
+/** The search minimum for a checked stat, or undefined to keep EE2's. */
+export function smartMinimum(
+  rule: ValuedStat,
+  value: number,
+): number | undefined {
+  const step = ROUND_DOWN[rule.ref];
+  if (step == null) return undefined;
+  if (step === 0) return value;
+  const rounded = Math.round(Math.floor(value / step) * step * 100) / 100;
+  return Math.max(rounded, rule.min ?? rounded);
+}
 
 // ---- rules per item type ---------------------------------------------------
 
@@ -341,6 +421,7 @@ function tierQuality(tier: number | undefined): number {
 
 export interface SmartPick {
   filter: StatFilter;
+  rule: ValuedStat;
   score: number;
   group?: string;
 }
@@ -361,6 +442,7 @@ export function scoreFilters(
     if (rule.min != null && (value == null || value < rule.min)) continue;
     picks.push({
       filter,
+      rule,
       group: rule.group,
       score: rule.weight * tierQuality(bestTier(filter)),
     });
@@ -396,6 +478,14 @@ export function applySmartSelect(
     if (filter.statRef === "# Empty Modifier") continue;
     filter.disabled = !chosen.has(filter);
     if (chosen.has(filter)) filter.hidden = undefined;
+  }
+  for (const { filter, rule } of picks) {
+    const roll = filter.roll;
+    if (!roll || roll.isNegated) continue;
+    const min = smartMinimum(rule, roll.value);
+    if (min == null || min > roll.value) continue;
+    roll.min = min;
+    roll.default.min = min;
   }
   return true;
 }

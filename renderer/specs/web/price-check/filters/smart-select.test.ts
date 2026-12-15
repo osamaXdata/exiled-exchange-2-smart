@@ -85,6 +85,9 @@ function picked(text: string, smartSelect = true) {
   });
   return {
     on: filters.filter((f) => !f.disabled).map((f) => f.text),
+    mins: Object.fromEntries(
+      filters.filter((f) => !f.disabled).map((f) => [f.statRef, f.roll?.min]),
+    ),
     off: filters.filter((f) => f.disabled).map((f) => f.text),
   };
 }
@@ -112,6 +115,10 @@ describe("smart select", () => {
     expect(r.on.some((t) => t.includes("Rarity"))).toBe(false);
     expect(r.on.some((t) => t.includes("Dexterity"))).toBe(false);
     expect(r.on.length).toBeLessThanOrEqual(4);
+    // movement speed stays exact, life and res round down
+    expect(r.mins["#% increased Movement Speed"]).toBe(30);
+    expect(r.mins["+# total maximum Life"]).toBe(90);
+    expect(r.mins["#% total Elemental Resistance"]).toBe(60);
   });
 
   it("junk ring: nothing valuable, keeps normal defaults", () => {
@@ -133,5 +140,6 @@ describe("smart select", () => {
     expect(r.on.some((t) => t.includes("Physical DPS"))).toBe(true);
     expect(r.on.some((t) => t.includes("Projectile Skills"))).toBe(true);
     expect(r.on.some((t) => t.includes("Dexterity"))).toBe(false);
+    expect(r.mins["# to Level of all Projectile Skills"]).toBe(3);
   });
 });
