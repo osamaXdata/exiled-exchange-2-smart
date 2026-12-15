@@ -164,6 +164,7 @@ describe("smart select", () => {
     const lowReq = createPresets(lowItem, opts).presets[0].filters.requires;
     expect(lowReq?.level?.value).toBe(30);
     expect(lowReq?.level?.disabled).toBe(false);
+    expect(lowReq?.levelMin).toBe(20);
 
     const lowOff = createPresets(lowItem, { ...opts, smartSelect: false })
       .presets[0].filters.requires;

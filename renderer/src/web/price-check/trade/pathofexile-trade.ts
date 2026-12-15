@@ -685,6 +685,16 @@ export function createTradeRequest(
       "req_filters.filters.lvl.max",
       filters.requires.level.value,
     );
+    if (
+      filters.requires.levelMin != null &&
+      filters.requires.levelMin < filters.requires.level.value
+    ) {
+      propSet(
+        query.filters,
+        "req_filters.filters.lvl.min",
+        filters.requires.levelMin,
+      );
+    }
   }
 
   if (filters.quality && !filters.quality.disabled) {

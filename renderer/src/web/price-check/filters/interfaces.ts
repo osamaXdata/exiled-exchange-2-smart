@@ -102,6 +102,8 @@ export interface ItemFilters {
   tempAugmentStorage?: StatFilter[];
   requires?: {
     level?: FilterNumeric;
+    // Smart select: lowest required level to compare with
+    levelMin?: number;
     str?: FilterNumeric;
     dex?: FilterNumeric;
     int?: FilterNumeric;

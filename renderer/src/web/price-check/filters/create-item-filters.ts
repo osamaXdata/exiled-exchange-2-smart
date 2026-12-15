@@ -30,6 +30,9 @@ const CATEGORIES_WITH_USEFUL_QUALITY = new Set([
 // Smart select checks "Required level: max X" for items up to this level.
 // Above it, buyers are endgame characters and the level no longer matters.
 export const SMART_REQ_LEVEL_CUTOFF = 70;
+// ...and compares only with items needing at most this many levels less,
+// so a level 40 item is compared with items for levels 30-40.
+export const SMART_REQ_LEVEL_WINDOW = 10;
 
 export interface CreateOptions {
   league: string;
@@ -310,6 +313,9 @@ export function createFilters(
             opts.smartSelect && item.requires.level <= SMART_REQ_LEVEL_CUTOFF
           ),
         },
+        levelMin: opts.smartSelect
+          ? Math.max(1, item.requires.level - SMART_REQ_LEVEL_WINDOW)
+          : undefined,
       };
     }
   }
