@@ -49,3 +49,11 @@ export function suggestPrice(
     skippedAsBait: prices.length - kept.length,
   };
 }
+
+// Items whose suggested price is under this many Exalted Orbs are shown as
+// "Worthless": people only trade in exalted, chaos and divine orbs.
+export const WORTHLESS_BELOW_EX = 1;
+
+export function isWorthless(suggestedDiv: number, exaltInDiv: number): boolean {
+  return suggestedDiv < WORTHLESS_BELOW_EX * exaltInDiv;
+}

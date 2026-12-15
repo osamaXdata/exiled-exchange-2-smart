@@ -16,7 +16,13 @@
       v-if="smartSelect && list && slowdownReady"
       class="mx-2 mb-2 rounded border border-gray-600 px-2 py-1"
     >
-      <template v-if="suggested">
+      <template v-if="suggested && suggested.worthless">
+        <span class="font-bold text-red-500">Worthless</span>
+        <span class="text-gray-500">
+          (similar items sell for under 1 exalted, not worth listing)
+        </span>
+      </template>
+      <template v-else-if="suggested">
         <span class="text-gray-400">Suggested price: </span>
         <span class="font-bold text-gray-100">{{ suggested.text }}</span>
         <span class="text-gray-500">
@@ -174,7 +180,8 @@ import { useTradeApi } from "./trade-api";
 import { GEM, GRANTS_REAL_SKILL } from "@/parser/meta";
 import ItemSumPrice from "@/web/ui/ItemSumPrice.vue";
 import ExtractionValue from "./ExtractionValue.vue";
-import { suggestPrice } from "./suggest-price";
+import { isWorthless, suggestPrice } from "./suggest-price";
+import { getCurrencyDetailsId } from "../trends/getDetailsId";
 import { displayRounding, usePoeninja } from "@/web/background/Prices";
 
 const slowdown = artificialSlowdown(900);
@@ -217,7 +224,15 @@ export default defineComponent({
     );
 
     const { error, searchResult, groupedResults, search } = useTradeApi();
-    const { autoCurrency, xchgRateCurrency } = usePoeninja();
+    const { autoCurrency, xchgRateCurrency, xchgRate, cachedCurrencyByQuery } =
+      usePoeninja();
+
+    function exaltInDiv(): number | undefined {
+      const ex = cachedCurrencyByQuery(getCurrencyDetailsId("exalted"), 1);
+      if (!ex) return undefined;
+      if (ex.currency === "div") return ex.min;
+      return xchgRate.value ? ex.min / xchgRate.value : undefined;
+    }
 
     function formatDiv(div: number): string {
       const v = autoCurrency(div);
@@ -229,7 +244,9 @@ export default defineComponent({
     const suggested = computed(() => {
       const res = suggestPrice(groupedResults.value);
       if (!res) return undefined;
+      const ex = exaltInDiv();
       return {
+        worthless: ex != null && isWorthless(res.div, ex),
         text: formatDiv(res.div),
         typicalText: formatDiv(res.typicalDiv),
         used: res.used,

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { suggestPrice } from "@/web/price-check/trade/suggest-price";
+import {
+  isWorthless,
+  suggestPrice,
+} from "@/web/price-check/trade/suggest-price";
 
 const l = (...p: number[]) => p.map((priceInDiv) => ({ priceInDiv }));
 
@@ -24,5 +27,11 @@ describe("suggestPrice", () => {
     ])!;
     expect(r.used).toBe(3);
     expect(r.typicalDiv).toBe(2);
+  });
+
+  it("flags items under 1 exalted as worthless", () => {
+    const exInDiv = 1 / 350;
+    expect(isWorthless(0.5 / 350, exInDiv)).toBe(true);
+    expect(isWorthless(3 / 350, exInDiv)).toBe(false);
   });
 });
