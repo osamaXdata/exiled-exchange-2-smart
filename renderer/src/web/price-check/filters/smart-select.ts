@@ -1,0 +1,401 @@
+// Smart select: auto-checks only the stats people pay for on each item type,
+// and unchecks the rest. Tune the tables below; nothing else needs to change.
+//
+// How it works:
+//  1. Each item type has a list of valued stats. Each entry has a weight
+//     (how much buyers care) and a minimum value (below it the stat is junk).
+//  2. Every stat on the item that is on the list and above its minimum gets a
+//     score = weight x roll quality (from the mod tier, T1 best).
+//  3. The best MAX_CHECKED stats are checked, everything else is unchecked.
+//  4. If nothing on the item is valuable, the normal Exiled Exchange 2
+//     defaults are kept, so the search still works.
+
+import { ItemCategory, ItemRarity, ParsedItem } from "@/parser";
+import { FilterTag, StatFilter } from "./interfaces";
+
+export const MAX_CHECKED = 4;
+
+export interface ValuedStat {
+  ref: string;
+  weight: number;
+  min?: number;
+  // only the best-scoring stat of a group is checked
+  group?: string;
+}
+
+const v = (
+  ref: string,
+  weight: number,
+  min?: number,
+  group?: string,
+): ValuedStat => ({ ref, weight, min, group });
+
+// ---- shared pieces ---------------------------------------------------------
+
+const LIFE = v("+# total maximum Life", 6, 70);
+const ELE_RES = v("#% total Elemental Resistance", 4, 60);
+const CHAOS_RES = v("#% total to Chaos Resistance", 3, 17);
+const FLAT_ES = v("+# total maximum Energy Shield", 5, 40);
+const PCT_ES = v("#% total increased maximum Energy Shield", 3, 20);
+const RARITY = v("#% increased Rarity of Items found", 3, 15);
+const SPIRIT = v("# to Spirit", 6, 30);
+const ALL_ATTR = v("+# total to all Attributes", 2, 10);
+const STR = v("+# total to Strength", 1, 25);
+const DEX = v("+# total to Dexterity", 1, 25);
+const INT = v("+# total to Intelligence", 1, 25);
+const MANA = v("+# total maximum Mana", 1, 100);
+
+// item defence totals (armour pieces): only count when the piece is strong
+const DEF_PROPS = [
+  v("Armour: #", 5, 600),
+  v("Evasion Rating: #", 5, 600),
+  v("Energy Shield: #", 5, 150),
+];
+const DEF_PROPS_BODY = [
+  v("Armour: #", 6, 1000),
+  v("Evasion Rating: #", 6, 1000),
+  v("Energy Shield: #", 6, 300),
+];
+
+// +levels
+const LVL_ALL = v("# to Level of all Skills", 12, 1);
+const LVL_SPELL = v("# to Level of all Spell Skills", 12, 1);
+const LVL_ELE_SPELL = [
+  v("# to Level of all Fire Spell Skills", 9, 1),
+  v("# to Level of all Cold Spell Skills", 9, 1),
+  v("# to Level of all Lightning Spell Skills", 9, 1),
+  v("# to Level of all Chaos Spell Skills", 9, 1),
+  v("# to Level of all Physical Spell Skills", 8, 1),
+];
+const LVL_MINION = v("# to Level of all Minion Skills", 10, 1);
+const LVL_MELEE = v("# to Level of all Melee Skills", 10, 1);
+const LVL_PROJ = v("# to Level of all Projectile Skills", 10, 1);
+const LVL_ATTACK = v("# to Level of all Attack Skills", 10, 1);
+
+// caster
+const SPELL_DMG = v("#% increased Spell Damage", 6, 50);
+const ELE_DMG_CASTER = [
+  v("#% increased Fire Damage", 4, 50),
+  v("#% increased Cold Damage", 4, 50),
+  v("#% increased Lightning Damage", 4, 50),
+  v("#% increased Chaos Damage", 4, 50),
+];
+const EXTRA_DMG = [
+  v("Gain #% of Damage as Extra Fire Damage", 5, 10),
+  v("Gain #% of Damage as Extra Cold Damage", 5, 10),
+  v("Gain #% of Damage as Extra Lightning Damage", 5, 10),
+  v("Gain #% of Damage as Extra Chaos Damage", 5, 10),
+  v("Gain #% of Damage as Extra Physical Damage", 5, 10),
+  v("Gain #% of Damage as Extra Damage of all Elements", 5, 8),
+];
+const CAST_SPEED = v("#% increased Cast Speed", 6, 15);
+const SPELL_CRIT = v("#% increased Critical Hit Chance for Spells", 3, 40);
+const SPELL_CRIT_DMG = v("#% increased Critical Spell Damage Bonus", 3, 25);
+
+// attack
+const ATTACK_SPEED = v("#% increased Attack Speed", 5, 8);
+const CRIT = v("#% increased Critical Hit Chance", 3, 20);
+const CRIT_DMG = v("#% increased Critical Damage Bonus", 3, 20);
+const ATTACK_CRIT = v("#% increased Critical Hit Chance for Attacks", 3, 20);
+const ATTACK_CRIT_DMG = v(
+  "#% increased Critical Damage Bonus for Attack Damage",
+  3,
+  20,
+);
+const ACCURACY = v("# to Accuracy Rating", 1, 200);
+const FLAT_ATTACK = [
+  v("Adds # to # Physical Damage to Attacks", 3, 8),
+  v("Adds # to # Fire damage to Attacks", 2, 15),
+  v("Adds # to # Cold damage to Attacks", 2, 15),
+  v("Adds # to # Lightning damage to Attacks", 2, 15),
+];
+
+// weapons: DPS totals already cover % phys, flat damage and attack speed
+// Physical DPS wins on mostly-physical weapons, Total DPS on hybrid ones
+// (Exiled Exchange hides Physical DPS when it is under 67% of the total).
+const WEAPON_DPS = [
+  v("Physical DPS: #", 10, 150, "dps"),
+  v("Total DPS: #", 9, 200, "dps"),
+  v("Elemental DPS: #", 8, 150, "dps"),
+];
+const WEAPON_LOCAL_CRIT = v("#% to Critical Hit Chance", 3, 3);
+
+// ---- rules per item type ---------------------------------------------------
+
+const MARTIAL_MELEE = [
+  ...WEAPON_DPS,
+  LVL_MELEE,
+  LVL_ATTACK,
+  WEAPON_LOCAL_CRIT,
+  CRIT_DMG,
+];
+const MARTIAL_RANGED = [
+  ...WEAPON_DPS,
+  LVL_PROJ,
+  LVL_ATTACK,
+  WEAPON_LOCAL_CRIT,
+  CRIT_DMG,
+];
+const CASTER_WEAPON = [
+  LVL_ALL,
+  LVL_SPELL,
+  ...LVL_ELE_SPELL,
+  SPELL_DMG,
+  ...ELE_DMG_CASTER,
+  ...EXTRA_DMG,
+  CAST_SPEED,
+  SPELL_CRIT,
+  SPELL_CRIT_DMG,
+];
+
+const RULES = new Map<ItemCategory, ValuedStat[]>([
+  // caster weapons / off-hands
+  [ItemCategory.Wand, CASTER_WEAPON],
+  [ItemCategory.Staff, CASTER_WEAPON],
+  [
+    ItemCategory.Sceptre,
+    [SPIRIT, v("#% increased Spirit", 6, 30), LVL_MINION, LVL_ALL, ALL_ATTR],
+  ],
+  [
+    ItemCategory.Focus,
+    [
+      LVL_SPELL,
+      ...LVL_ELE_SPELL,
+      LVL_MINION,
+      SPELL_DMG,
+      CAST_SPEED,
+      SPELL_CRIT,
+      v("Energy Shield: #", 4, 100),
+      LIFE,
+      ELE_RES,
+    ],
+  ],
+
+  // martial weapons
+  [ItemCategory.OneHandedSword, MARTIAL_MELEE],
+  [ItemCategory.TwoHandedSword, MARTIAL_MELEE],
+  [ItemCategory.OneHandedAxe, MARTIAL_MELEE],
+  [ItemCategory.TwoHandedAxe, MARTIAL_MELEE],
+  [ItemCategory.OneHandedMace, MARTIAL_MELEE],
+  [ItemCategory.TwoHandedMace, MARTIAL_MELEE],
+  [ItemCategory.Warstaff, MARTIAL_MELEE],
+  [ItemCategory.Flail, MARTIAL_MELEE],
+  [ItemCategory.Claw, MARTIAL_MELEE],
+  [ItemCategory.Dagger, MARTIAL_MELEE],
+  [ItemCategory.Talisman, MARTIAL_MELEE],
+  [ItemCategory.Spear, [...MARTIAL_MELEE, LVL_PROJ]],
+  [ItemCategory.Bow, MARTIAL_RANGED],
+  [ItemCategory.Crossbow, MARTIAL_RANGED],
+  [
+    ItemCategory.Quiver,
+    [
+      LVL_PROJ,
+      ATTACK_SPEED,
+      ...FLAT_ATTACK,
+      CRIT,
+      ATTACK_CRIT,
+      CRIT_DMG,
+      ATTACK_CRIT_DMG,
+      v("#% increased Projectile Damage", 3, 30),
+      v("#% increased Projectile Speed", 1, 30),
+      LIFE,
+    ],
+  ],
+
+  // armour
+  [
+    ItemCategory.Helmet,
+    [
+      LIFE,
+      ...DEF_PROPS,
+      ELE_RES,
+      CHAOS_RES,
+      LVL_MINION,
+      CRIT,
+      RARITY,
+      ACCURACY,
+    ],
+  ],
+  [
+    ItemCategory.BodyArmour,
+    [LIFE, ...DEF_PROPS_BODY, SPIRIT, ELE_RES, CHAOS_RES, LVL_ALL],
+  ],
+  [
+    ItemCategory.Gloves,
+    [
+      LIFE,
+      ...DEF_PROPS,
+      ELE_RES,
+      CHAOS_RES,
+      ATTACK_SPEED,
+      LVL_MELEE,
+      CRIT_DMG,
+      ATTACK_CRIT_DMG,
+      ...FLAT_ATTACK,
+      ACCURACY,
+      RARITY,
+    ],
+  ],
+  [
+    ItemCategory.Boots,
+    [
+      v("#% increased Movement Speed", 12, 20),
+      LIFE,
+      ...DEF_PROPS,
+      ELE_RES,
+      CHAOS_RES,
+      RARITY,
+    ],
+  ],
+  [ItemCategory.Shield, [LIFE, ...DEF_PROPS, ELE_RES, CHAOS_RES, LVL_MELEE]],
+  [ItemCategory.Buckler, [LIFE, ...DEF_PROPS, ELE_RES, CHAOS_RES]],
+  [
+    ItemCategory.TowerShield,
+    [LIFE, ...DEF_PROPS, ELE_RES, CHAOS_RES, LVL_MELEE],
+  ],
+  [ItemCategory.Targe, [LIFE, ...DEF_PROPS, ELE_RES, CHAOS_RES]],
+  [ItemCategory.CrestShield, [LIFE, ...DEF_PROPS, ELE_RES, CHAOS_RES]],
+
+  // jewellery
+  [
+    ItemCategory.Amulet,
+    [
+      LVL_ALL,
+      LVL_SPELL,
+      LVL_MINION,
+      LVL_MELEE,
+      LVL_PROJ,
+      SPIRIT,
+      LIFE,
+      FLAT_ES,
+      PCT_ES,
+      ELE_RES,
+      CHAOS_RES,
+      RARITY,
+      CRIT,
+      CRIT_DMG,
+      CAST_SPEED,
+      ALL_ATTR,
+      STR,
+      DEX,
+      INT,
+      MANA,
+    ],
+  ],
+  [
+    ItemCategory.Ring,
+    [
+      ELE_RES,
+      CHAOS_RES,
+      LIFE,
+      RARITY,
+      ATTACK_SPEED,
+      CAST_SPEED,
+      ...FLAT_ATTACK,
+      FLAT_ES,
+      ALL_ATTR,
+      STR,
+      DEX,
+      INT,
+      ACCURACY,
+      MANA,
+    ],
+  ],
+  [ItemCategory.Belt, [LIFE, ELE_RES, CHAOS_RES, STR, RARITY, FLAT_ES, MANA]],
+]);
+
+export function smartSelectRules(item: ParsedItem): ValuedStat[] | undefined {
+  if (item.rarity !== ItemRarity.Rare && item.rarity !== ItemRarity.Magic) {
+    return undefined;
+  }
+  return item.category ? RULES.get(item.category) : undefined;
+}
+
+const SELECTABLE_TAGS = new Set<FilterTag>([
+  FilterTag.Pseudo,
+  FilterTag.Explicit,
+  FilterTag.Implicit,
+  FilterTag.Property,
+  FilterTag.Fractured,
+  FilterTag.Desecrated,
+  FilterTag.Crafted,
+  FilterTag.Enchant,
+]);
+
+function bestTier(filter: StatFilter): number | undefined {
+  let best: number | undefined;
+  for (const s of filter.sources) {
+    const t = s.modifier.info.tier;
+    if (t != null && (best == null || t < best)) best = t;
+  }
+  return best;
+}
+
+function tierQuality(tier: number | undefined): number {
+  if (tier == null) return 0.8;
+  if (tier <= 1) return 1;
+  if (tier === 2) return 0.85;
+  if (tier === 3) return 0.7;
+  return 0.5;
+}
+
+export interface SmartPick {
+  filter: StatFilter;
+  score: number;
+  group?: string;
+}
+
+/** Scores the item's filters; exported for tests. */
+export function scoreFilters(
+  filters: StatFilter[],
+  rules: ValuedStat[],
+): SmartPick[] {
+  const picks: SmartPick[] = [];
+  for (const filter of filters) {
+    if (!SELECTABLE_TAGS.has(filter.tag)) continue;
+    const rule = rules.find((r) => r.ref === filter.statRef);
+    if (!rule) continue;
+    // a property Exiled Exchange hid is not meaningful for this item
+    if (filter.tag === FilterTag.Property && filter.hidden) continue;
+    const value = filter.roll?.value;
+    if (rule.min != null && (value == null || value < rule.min)) continue;
+    picks.push({
+      filter,
+      group: rule.group,
+      score: rule.weight * tierQuality(bestTier(filter)),
+    });
+  }
+  picks.sort((a, b) => b.score - a.score);
+  const seen = new Set<string>();
+  return picks.filter((p) => {
+    if (!p.group) return true;
+    if (seen.has(p.group)) return false;
+    seen.add(p.group);
+    return true;
+  });
+}
+
+/**
+ * Checks only the valuable stats. Returns true when it changed anything,
+ * false when the item had nothing valuable (defaults are kept).
+ */
+export function applySmartSelect(
+  item: ParsedItem,
+  filters: StatFilter[],
+): boolean {
+  const rules = smartSelectRules(item);
+  if (!rules) return false;
+
+  const picks = scoreFilters(filters, rules).slice(0, MAX_CHECKED);
+  if (!picks.length) return false;
+
+  const chosen = new Set(picks.map((p) => p.filter));
+  for (const filter of filters) {
+    if (!SELECTABLE_TAGS.has(filter.tag)) continue;
+    // keep fixed "rule" filters (e.g. empty modifier) untouched
+    if (filter.statRef === "# Empty Modifier") continue;
+    filter.disabled = !chosen.has(filter);
+    if (chosen.has(filter)) filter.hidden = undefined;
+  }
+  return true;
+}

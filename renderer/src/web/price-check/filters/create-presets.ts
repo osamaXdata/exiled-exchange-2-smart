@@ -17,6 +17,7 @@ const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V"];
 type CreatePresetsOptions = Omit<CreateFiltersOptions, "exact"> & {
   searchStatRange: number;
   defaultAllSelected: boolean;
+  smartSelect?: boolean;
 };
 
 export function createPresets(

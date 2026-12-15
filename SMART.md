@@ -1,0 +1,15 @@
+# Smart select (private build)
+
+This is a private copy of [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2)
+with one addition: **Smart select**. When you price check a rare or magic item,
+it checks only the stats buyers pay for on that item type (for example movement
+speed, life and resistances on boots; +levels, spell damage and cast speed on
+wands and staves; DPS and +levels on martial weapons) and unchecks the rest.
+
+- Turn it on or off: Settings > Price check > "Smart select".
+- Tune what counts as valuable: `renderer/src/web/price-check/filters/smart-select.ts`
+  (weights and minimum values per item type).
+- At most 4 stats are checked. If nothing on the item is valuable, the normal
+  Exiled Exchange 2 defaults are kept.
+- Download: the latest release of this repo (`Exiled-Exchange-2-Smart.exe`).
+  GitHub rebuilds it daily when the official app updates.

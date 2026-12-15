@@ -152,6 +152,10 @@
     <ui-checkbox class="mb-4" v-model="defaultAllSelected">{{
       t(":default_all_selected")
     }}</ui-checkbox>
+    <ui-checkbox class="mb-4" v-model="smartSelect"
+      >Smart select: check only valuable stats (life, res, +levels, DPS,
+      movement speed...)</ui-checkbox
+    >
     <ui-checkbox class="mb-4" v-model="alwaysShowTier">{{
       t(":always_show_tier")
     }}</ui-checkbox>
@@ -377,6 +381,14 @@ export default defineComponent({
         () => configWidget.value,
         "defaultAllSelected",
       ),
+      smartSelect: computed<boolean>({
+        get() {
+          return configWidget.value.smartSelect !== false;
+        },
+        set(value) {
+          configWidget.value.smartSelect = value;
+        },
+      }),
       leagues,
       availableCoreCurrencies,
       tooltipHover: configModelValue(

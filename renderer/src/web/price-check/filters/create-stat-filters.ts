@@ -27,6 +27,7 @@ import { decodeOils, applyAnointmentRules } from "./pseudo/anointments";
 import { StatBetter, CLIENT_STRINGS, CATALYST_TYPES } from "@/assets/data";
 import { explicitModifierCount, maxUsefulItemLevel } from "./common";
 import { getMaxSockets } from "@/parser/Parser";
+import { applySmartSelect } from "./smart-select";
 
 export interface FiltersCreationContext {
   readonly item: ParsedItem;
@@ -229,6 +230,7 @@ export function initUiModFilters(
   opts: {
     searchStatRange: number;
     defaultAllSelected: boolean;
+    smartSelect?: boolean;
   },
 ): StatFilter[] {
   performance.mark("create-ui-filters-start");
@@ -311,6 +313,8 @@ export function initUiModFilters(
 
   if (opts.defaultAllSelected) {
     enableAllFilters(ctx.filters);
+  } else if (opts.smartSelect && !item.isVeiled) {
+    applySmartSelect(item, ctx.filters);
   }
 
   return ctx.filters;

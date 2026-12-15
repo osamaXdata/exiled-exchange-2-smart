@@ -169,6 +169,7 @@ export default defineComponent({
               : widget.value.defaultCurrency,
           listingType: widget.value.listingType,
           defaultAllSelected: widget.value.defaultAllSelected,
+          smartSelect: widget.value.smartSelect !== false,
         });
 
         if (

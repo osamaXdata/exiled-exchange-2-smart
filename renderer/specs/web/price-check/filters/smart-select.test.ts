@@ -1,0 +1,137 @@
+import { parseClipboard } from "@/parser";
+import { init } from "@/assets/data";
+import { setupTests } from "@specs/vitest.setup";
+import { beforeEach, describe, expect, it } from "vitest";
+import { initUiModFilters } from "@/web/price-check/filters/create-stat-filters";
+import { WandRareItem, RareItem } from "../../../Parser/items";
+
+const BOOTS = `Item Class: Boots
+Rarity: Rare
+Gloom Stride
+Sandsworn Sandals
+--------
+Evasion Rating: 120
+Energy Shield: 40
+--------
+Requires: Level 65
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Fleet" (Tier: 1) — Speed }
+30% increased Movement Speed
+{ Prefix Modifier "Vigorous" (Tier: 3) — Life }
++95(85-99) to maximum Life
+{ Suffix Modifier "of the Magma" (Tier: 2) — Elemental, Fire, Resistance }
++38(36-40)% to Fire Resistance
+{ Suffix Modifier "of the Ice" (Tier: 3) — Elemental, Cold, Resistance }
++31(31-35)% to Cold Resistance
+{ Suffix Modifier "of the Thief" (Tier: 4) }
++12(11-14) to Dexterity
+{ Prefix Modifier "Lucky" (Tier: 5) }
+8(6-10)% increased Rarity of Items found
+`;
+
+const JUNK_RING = `Item Class: Rings
+Rarity: Rare
+Dusk Loop
+Iron Ring
+--------
+Requires: Level 20
+--------
+Item Level: 30
+--------
+{ Implicit Modifier }
+Adds 1 to 4 Physical Damage to Attacks (implicit)
+--------
+{ Suffix Modifier "of the Fox" (Tier: 7) }
++6(5-8) to Dexterity
+{ Prefix Modifier "Healthy" (Tier: 8) }
++22(20-29) to maximum Life
+{ Suffix Modifier "of the Squall" (Tier: 8) — Elemental, Lightning, Resistance }
++8(6-10)% to Lightning Resistance
+`;
+
+const PHYS_BOW = `Item Class: Bows
+Rarity: Rare
+Storm Thirst
+Gemini Bow
+--------
+Physical Damage: 120-220 (augmented)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.32 (augmented)
+--------
+Requires: Level 78
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Merciless" (Tier: 1) — Damage, Physical, Attack }
+170(155-169)% increased Physical Damage
+{ Prefix Modifier "Gleaming" (Tier: 1) — Damage, Physical, Attack }
+Adds 30(25-35) to 55(50-60) Physical Damage
+{ Suffix Modifier "of Celebration" (Tier: 2) — Attack, Speed }
+10% increased Attack Speed
+{ Prefix Modifier "of the Archer" (Tier: 1) — Attack, Gem }
++3 to Level of all Projectile Skills
+{ Suffix Modifier "of the Fox" (Tier: 6) }
++8(5-8) to Dexterity
+`;
+
+function picked(text: string, smartSelect = true) {
+  const item = parseClipboard(text)._unsafeUnwrap();
+  const filters = initUiModFilters(item, {
+    searchStatRange: 10,
+    defaultAllSelected: false,
+    smartSelect,
+  });
+  return {
+    on: filters.filter((f) => !f.disabled).map((f) => f.text),
+    off: filters.filter((f) => f.disabled).map((f) => f.text),
+  };
+}
+
+describe("smart select", () => {
+  beforeEach(async () => {
+    setupTests();
+    await init("en");
+  });
+
+  it("wand: checks extra damage + chaos damage, skips mana regen", () => {
+    const r = picked(WandRareItem.rawText);
+    console.log("WAND", r);
+    expect(r.on.some((t) => t.includes("Extra Cold"))).toBe(true);
+    expect(r.on.some((t) => t.includes("Chaos Damage"))).toBe(true);
+    expect(r.on.some((t) => t.includes("Mana Regeneration"))).toBe(false);
+  });
+
+  it("boots: movement speed, life, res; not dex or low rarity", () => {
+    const r = picked(BOOTS);
+    console.log("BOOTS", r);
+    expect(r.on.some((t) => t.includes("Movement Speed"))).toBe(true);
+    expect(r.on.some((t) => t.includes("maximum Life"))).toBe(true);
+    expect(r.on.some((t) => t.includes("Elemental Resistance"))).toBe(true);
+    expect(r.on.some((t) => t.includes("Rarity"))).toBe(false);
+    expect(r.on.some((t) => t.includes("Dexterity"))).toBe(false);
+    expect(r.on.length).toBeLessThanOrEqual(4);
+  });
+
+  it("junk ring: nothing valuable, keeps normal defaults", () => {
+    const smart = picked(JUNK_RING);
+    const normal = picked(JUNK_RING, false);
+    console.log("RING", smart);
+    expect(smart.on).toEqual(normal.on);
+  });
+
+  it("bow: uses DPS", () => {
+    const r = picked(RareItem.rawText);
+    console.log("BOW", r);
+  });
+
+  it("phys bow: one DPS filter + projectile levels", () => {
+    const r = picked(PHYS_BOW);
+    console.log("PHYS BOW", r);
+    expect(r.on.filter((t) => t.includes("DPS")).length).toBe(1);
+    expect(r.on.some((t) => t.includes("Physical DPS"))).toBe(true);
+    expect(r.on.some((t) => t.includes("Projectile Skills"))).toBe(true);
+    expect(r.on.some((t) => t.includes("Dexterity"))).toBe(false);
+  });
+});
