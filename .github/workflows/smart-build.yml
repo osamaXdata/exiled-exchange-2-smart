@@ -44,7 +44,15 @@ jobs:
             echo "Already up to date with official EE2."
             echo "build=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          git merge --no-edit upstream/master
+          if ! git merge --no-edit upstream/master; then
+            # we removed the official release/docs workflows; keep them removed
+            git rm -q --ignore-unmatch .github/workflows/main.yml .github/workflows/pages.yml
+            if git diff --name-only --diff-filter=U | grep -q .; then
+              echo "Merge conflict with official EE2 changes:"; git diff --name-only --diff-filter=U
+              exit 1
+            fi
+            git commit --no-edit
+          fi
           git push origin HEAD:master
           echo "build=true" >> "$GITHUB_OUTPUT"
 
