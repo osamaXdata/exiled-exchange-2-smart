@@ -561,6 +561,8 @@ export interface PricingResult {
   priceCurrencyRank?: number;
   normalizedPrice?: string;
   normalizedPriceCurrency?: CoreCurrency;
+  // Smart select: listing price in divines, for the suggested price
+  priceInDiv?: number;
   isMine: boolean;
   hasNote: boolean;
   isInstantBuyout: boolean;
@@ -1336,7 +1338,7 @@ export async function requestResults(
   resultIds: string[],
   opts: { accountName: string },
 ): Promise<PricingResult[]> {
-  const { cachedCurrencyByQuery, xchgRateCurrency } = usePoeninja();
+  const { cachedCurrencyByQuery, xchgRateCurrency, xchgRate } = usePoeninja();
   // Solves cached results showing random incorrect values
   cache.purgeIfDifferentCurrency(xchgRateCurrency.value?.id);
 
@@ -1431,6 +1433,14 @@ export async function requestResults(
       priceCurrencyRank,
       normalizedPrice,
       normalizedPriceCurrency,
+      priceInDiv:
+        normalizedCurrency === undefined
+          ? undefined
+          : normalizedCurrency.currency === "div"
+            ? normalizedCurrency.min
+            : xchgRate.value
+              ? normalizedCurrency.min / xchgRate.value
+              : undefined,
       hasNote: result.item.note != null,
       isMine: result.listing.account.name === opts.accountName,
       isInstantBuyout: result.listing.fee != null,

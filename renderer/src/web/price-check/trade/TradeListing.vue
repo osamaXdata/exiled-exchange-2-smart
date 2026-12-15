@@ -11,6 +11,30 @@
       <trade-links v-if="list" :get-link="makeTradeLink" />
     </div>
 
+    <!-- SMART SELECT: SUGGESTED PRICE -->
+    <div
+      v-if="smartSelect && list && slowdownReady"
+      class="mx-2 mb-2 rounded border border-gray-600 px-2 py-1"
+    >
+      <template v-if="suggested">
+        <span class="text-gray-400">Suggested price: </span>
+        <span class="font-bold text-gray-100">{{ suggested.text }}</span>
+        <span class="text-gray-500">
+          (cheapest similar ~{{ suggested.typicalText }}, from
+          {{ suggested.used }} listings<template v-if="suggested.skipped"
+            >, {{ suggested.skipped }} bait price skipped</template
+          >)
+        </span>
+      </template>
+      <span v-else-if="list.total === 0" class="text-gray-400"
+        >No similar items listed. It may be rare and worth more: try unchecking
+        one stat.</span
+      >
+      <span v-else class="text-gray-400"
+        >Too few listings to suggest a price. Compare by hand.</span
+      >
+    </div>
+
     <div class="layout-column overflow-y-auto overflow-x-hidden">
       <table class="table-stripped w-full">
         <thead>
@@ -150,6 +174,8 @@ import { useTradeApi } from "./trade-api";
 import { GEM, GRANTS_REAL_SKILL } from "@/parser/meta";
 import ItemSumPrice from "@/web/ui/ItemSumPrice.vue";
 import ExtractionValue from "./ExtractionValue.vue";
+import { suggestPrice } from "./suggest-price";
+import { displayRounding, usePoeninja } from "@/web/background/Prices";
 
 const slowdown = artificialSlowdown(900);
 
@@ -191,6 +217,25 @@ export default defineComponent({
     );
 
     const { error, searchResult, groupedResults, search } = useTradeApi();
+    const { autoCurrency, xchgRateCurrency } = usePoeninja();
+
+    function formatDiv(div: number): string {
+      const v = autoCurrency(div);
+      const unit =
+        v.currency === "div" ? "div" : (xchgRateCurrency.value?.abbrev ?? "");
+      return `${displayRounding(v.min, v.currency === "div")} ${unit}`;
+    }
+
+    const suggested = computed(() => {
+      const res = suggestPrice(groupedResults.value);
+      if (!res) return undefined;
+      return {
+        text: formatDiv(res.div),
+        typicalText: formatDiv(res.typicalDiv),
+        used: res.used,
+        skipped: res.skippedAsBait,
+      };
+    });
 
     const showBrowser = inject<(url: string) => void>("builtin-browser")!;
 
@@ -230,6 +275,9 @@ export default defineComponent({
     return {
       t,
       list: searchResult,
+      smartSelect: computed(() => widget.value.smartSelect !== false),
+      slowdownReady: computed(() => slowdown.isReady.value),
+      suggested,
       groupedResults: computed(() => {
         if (!slowdown.isReady.value) {
           return Array<undefined>(SHOW_RESULTS);
