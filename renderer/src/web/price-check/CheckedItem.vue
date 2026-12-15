@@ -79,6 +79,7 @@ import { apiToSatisfySearch, getTradeEndpoint } from "./trade/common";
 import PriceTrend from "./trends/PriceTrend.vue";
 import FiltersBlock from "./filters/FiltersBlock.vue";
 import { createPresets } from "./filters/create-presets";
+import { smartSelectRules } from "./filters/smart-select";
 import PricePrediction from "./price-prediction/PricePrediction.vue";
 import StackValue from "./stack-value/StackValue.vue";
 import FilterName from "./filters/FilterName.vue";
@@ -185,7 +186,10 @@ export default defineComponent({
             item.category === ItemCategory.Charm ||
             !CATEGORY_TO_TRADE_ID.has(item.category!) ||
             item.isUnidentified ||
-            item.isVeiled,
+            item.isVeiled ||
+            // Smart select: search right away, so the verdict shows at once
+            (widget.value.smartSelect !== false &&
+              smartSelectRules(item) != null),
           );
         }
 
