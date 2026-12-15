@@ -3,6 +3,7 @@ import { init } from "@/assets/data";
 import { setupTests } from "@specs/vitest.setup";
 import { beforeEach, describe, expect, it } from "vitest";
 import { initUiModFilters } from "@/web/price-check/filters/create-stat-filters";
+import { createPresets } from "@/web/price-check/filters/create-presets";
 import { WandRareItem, RareItem } from "../../../Parser/items";
 
 const BOOTS = `Item Class: Boots
@@ -141,5 +142,39 @@ describe("smart select", () => {
     expect(r.on.some((t) => t.includes("Projectile Skills"))).toBe(true);
     expect(r.on.some((t) => t.includes("Dexterity"))).toBe(false);
     expect(r.mins["# to Level of all Projectile Skills"]).toBe(3);
+  });
+
+  it("checks required level for levelling gear only", () => {
+    const opts = {
+      league: "Standard",
+      currency: null,
+      listingType: "online" as const,
+      collapseListings: "app" as const,
+      activateStockFilter: false,
+      useEn: true,
+      searchStatRange: 10,
+      defaultAllSelected: false,
+      smartSelect: true,
+    };
+    const low = BOOTS.replace(
+      "Requires: Level 65",
+      "Requires: Level 30",
+    ).replace("Item Level: 80", "Item Level: 33");
+    const lowItem = parseClipboard(low)._unsafeUnwrap();
+    const lowReq = createPresets(lowItem, opts).presets[0].filters.requires;
+    expect(lowReq?.level?.value).toBe(30);
+    expect(lowReq?.level?.disabled).toBe(false);
+
+    const lowOff = createPresets(lowItem, { ...opts, smartSelect: false })
+      .presets[0].filters.requires;
+    expect(lowOff?.level?.disabled).toBe(true);
+
+    const high = BOOTS.replace(
+      "Requires: Level 65",
+      "Requires: Level 72",
+    ).replace("Item Level: 80", "Item Level: 74");
+    const highItem = parseClipboard(high)._unsafeUnwrap();
+    const highReq = createPresets(highItem, opts).presets[0].filters.requires;
+    expect(highReq?.level?.disabled ?? true).toBe(true);
   });
 });

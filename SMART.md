@@ -9,6 +9,7 @@ wands and staves; DPS and +levels on martial weapons) and unchecks the rest.
 - Turn it on or off: Settings > Price check > "Smart select".
 - Tune what counts as valuable: `renderer/src/web/price-check/filters/smart-select.ts`
   (weights and minimum values per item type).
+- Levelling gear (required level 70 or lower) is compared only with items you can wear at the same level or lower.
 - At most 4 stats are checked. If nothing on the item is valuable, the normal
   Exiled Exchange 2 defaults are kept.
 - Download: the latest release of this repo (`Exiled-Exchange-2-Smart.exe`).

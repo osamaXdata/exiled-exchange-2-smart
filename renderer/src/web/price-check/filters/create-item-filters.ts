@@ -27,6 +27,10 @@ const CATEGORIES_WITH_USEFUL_QUALITY = new Set([
   ...ARMOUR,
 ]);
 
+// Smart select checks "Required level: max X" for items up to this level.
+// Above it, buyers are endgame characters and the level no longer matters.
+export const SMART_REQ_LEVEL_CUTOFF = 70;
+
 export interface CreateOptions {
   league: string;
   currency: string | null;
@@ -36,6 +40,7 @@ export interface CreateOptions {
   activateStockFilter: boolean;
   exact: boolean;
   useEn: boolean;
+  smartSelect?: boolean;
 }
 
 export function createFilters(
@@ -284,7 +289,12 @@ export function createFilters(
     };
   }
 
-  if (item.requires && item.rarity === ItemRarity.Rare && !opts.exact) {
+  if (
+    item.requires &&
+    (item.rarity === ItemRarity.Rare ||
+      (opts.smartSelect && item.rarity === ItemRarity.Magic)) &&
+    !opts.exact
+  ) {
     if (
       item.requires.level &&
       item.requires.level <= 75 &&
@@ -294,7 +304,11 @@ export function createFilters(
       filters.requires = {
         level: {
           value: item.requires.level,
-          disabled: true,
+          // Smart select: compare only with items you can wear at the same
+          // level or lower, while that still matters (levelling gear).
+          disabled: !(
+            opts.smartSelect && item.requires.level <= SMART_REQ_LEVEL_CUTOFF
+          ),
         },
       };
     }
