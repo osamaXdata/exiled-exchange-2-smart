@@ -15,6 +15,7 @@ wands and staves; DPS and +levels on martial weapons) and unchecks the rest.
 - A "Suggested price" line under the results: about 10% under the typical cheapest similar listing, skipping bait prices (`renderer/src/web/price-check/trade/suggest-price.ts`).
 - Items whose suggested price is under 1 exalted show "Worthless" in red.
 - Rare and magic gear is searched right away (no Search click), so the verdict shows at once.
+- Rounding down never cuts a stat by more than 15% (fire res 35 -> 30 ok; life 38 -> 33, not 30).
 - At most 4 stats are checked. If nothing on the item is valuable, the normal
   Exiled Exchange 2 defaults are kept.
 - Download: the latest release of this repo (`Exiled-Exchange-2-Smart.exe`).

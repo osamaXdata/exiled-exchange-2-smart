@@ -189,6 +189,9 @@ export const ROUND_DOWN: Record<string, number> = {
 };
 
 /** The search minimum for a checked stat, or undefined to keep EE2's. */
+// Largest share a minimum may be rounded down by (35 -> 30 is ~14%: ok).
+export const MAX_ROUND_DOWN_CUT = 0.15;
+
 export function smartMinimum(
   rule: ValuedStat,
   value: number,
@@ -197,7 +200,10 @@ export function smartMinimum(
   if (step == null) return undefined;
   if (step === 0) return value;
   const rounded = Math.round(Math.floor(value / step) * step * 100) / 100;
-  return Math.max(rounded, rule.min ?? rounded);
+  // never cut more than MAX_ROUND_DOWN_CUT: on low-level items the steps
+  // above are large compared to the value (life 38 -> 30 would be -21%)
+  const floor = Math.ceil(value * (1 - MAX_ROUND_DOWN_CUT) - 1e-9);
+  return Math.max(rounded, floor, rule.min ?? rounded);
 }
 
 // ---- rules per item type ---------------------------------------------------

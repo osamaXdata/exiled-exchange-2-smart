@@ -1,3 +1,4 @@
+import { smartMinimum } from "@/web/price-check/filters/smart-select";
 import { parseClipboard } from "@/parser";
 import { init } from "@/assets/data";
 import { setupTests } from "@specs/vitest.setup";
@@ -208,5 +209,13 @@ Adds 5(4-6) to 11(9-13) Physical Damage
   it("required level range: -5 to +5", () => {
     expect(smartRequiredLevelRange(20)).toEqual({ min: 15, max: 25 });
     expect(smartRequiredLevelRange(3)).toEqual({ min: 1, max: 8 });
+  });
+
+  it("rounding down never cuts more than 15%", () => {
+    const res = { ref: "#% total Elemental Resistance", weight: 4 };
+    const life = { ref: "+# total maximum Life", weight: 6 };
+    expect(smartMinimum(res, 35)).toBe(30);
+    expect(smartMinimum(life, 38)).toBe(33);
+    expect(smartMinimum(life, 95)).toBe(90);
   });
 });
