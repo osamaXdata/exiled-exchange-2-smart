@@ -122,11 +122,10 @@ describe("smart select", () => {
     expect(r.mins["#% total Elemental Resistance"]).toBe(60);
   });
 
-  it("junk ring: nothing valuable, keeps normal defaults", () => {
+  it("low-level ring: minimums scale with level, weak res stays off", () => {
     const smart = picked(JUNK_RING);
-    const normal = picked(JUNK_RING, false);
     console.log("RING", smart);
-    expect(smart.on).toEqual(normal.on);
+    expect(smart.on).toEqual(["+# total maximum Life "]);
   });
 
   it("bow: uses DPS", () => {
@@ -162,9 +161,9 @@ describe("smart select", () => {
     ).replace("Item Level: 80", "Item Level: 33");
     const lowItem = parseClipboard(low)._unsafeUnwrap();
     const lowReq = createPresets(lowItem, opts).presets[0].filters.requires;
-    expect(lowReq?.level?.value).toBe(30);
+    expect(lowReq?.level?.value).toBe(35);
     expect(lowReq?.level?.disabled).toBe(false);
-    expect(lowReq?.levelMin).toBe(20);
+    expect(lowReq?.levelMin).toBe(30);
 
     const lowOff = createPresets(lowItem, { ...opts, smartSelect: false })
       .presets[0].filters.requires;
@@ -177,5 +176,32 @@ describe("smart select", () => {
     const highItem = parseClipboard(high)._unsafeUnwrap();
     const highReq = createPresets(highItem, opts).presets[0].filters.requires;
     expect(highReq?.level?.disabled ?? true).toBe(true);
+  });
+
+  it("levelling weapon: DPS still checked at low level", () => {
+    const low = `Item Class: Bows
+Rarity: Rare
+Storm Thirst
+Recurve Bow
+--------
+Physical Damage: 20-45 (augmented)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.20
+--------
+Requires: Level 20
+--------
+Item Level: 24
+--------
+{ Prefix Modifier "Cruel" (Tier: 4) — Damage, Physical, Attack }
+65(60-79)% increased Physical Damage
+{ Prefix Modifier "Glinting" (Tier: 5) — Damage, Physical, Attack }
+Adds 5(4-6) to 11(9-13) Physical Damage
+{ Suffix Modifier "of the Fox" (Tier: 6) }
++8(5-8) to Dexterity
+`;
+    const r = picked(low);
+    console.log("LOW BOW", r);
+    expect(r.on.some((t) => t.includes("Physical DPS"))).toBe(true);
+    expect(r.on.some((t) => t.includes("Dexterity"))).toBe(false);
   });
 });

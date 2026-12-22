@@ -30,9 +30,10 @@ const CATEGORIES_WITH_USEFUL_QUALITY = new Set([
 // Smart select checks "Required level: max X" for items up to this level.
 // Above it, buyers are endgame characters and the level no longer matters.
 export const SMART_REQ_LEVEL_CUTOFF = 70;
-// ...and compares only with items needing at most this many levels less,
-// so a level 40 item is compared with items for levels 30-40.
-export const SMART_REQ_LEVEL_WINDOW = 10;
+// ...and compares with items needing the same level up to this many levels
+// more: buyers a bit above the item's level still want it, buyers below it
+// can't wear it. A level 20 item is compared with items for levels 20-25.
+export const SMART_REQ_LEVEL_WINDOW_UP = 5;
 
 export interface CreateOptions {
   league: string;
@@ -311,18 +312,19 @@ export function createFilters(
       item.itemLevel &&
       item.itemLevel <= 75
     ) {
+      const smartReq =
+        opts.smartSelect && item.requires.level <= SMART_REQ_LEVEL_CUTOFF;
       filters.requires = {
         level: {
-          value: item.requires.level,
-          // Smart select: compare only with items you can wear at the same
-          // level or lower, while that still matters (levelling gear).
-          disabled: !(
-            opts.smartSelect && item.requires.level <= SMART_REQ_LEVEL_CUTOFF
-          ),
+          // trade search uses this as "required level: max"
+          value: smartReq
+            ? item.requires.level + SMART_REQ_LEVEL_WINDOW_UP
+            : item.requires.level,
+          // Smart select: compare with gear for about the same level
+          // (levelling gear only).
+          disabled: !smartReq,
         },
-        levelMin: opts.smartSelect
-          ? Math.max(1, item.requires.level - SMART_REQ_LEVEL_WINDOW)
-          : undefined,
+        levelMin: smartReq ? item.requires.level : undefined,
       };
     }
   }

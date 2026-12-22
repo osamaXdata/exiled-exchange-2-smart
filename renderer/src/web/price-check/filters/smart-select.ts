@@ -383,6 +383,31 @@ const RULES = new Map<ItemCategory, ValuedStat[]>([
   [ItemCategory.Belt, [LIFE, ELE_RES, CHAOS_RES, STR, RARITY, FLAT_ES, MANA]],
 ]);
 
+// The minimum values above are for endgame gear. Levelling gear has smaller
+// numbers but is still valuable for its level, so the minimums scale down
+// with the item's required level (level 65+ = full, never below 30%).
+// "+1 to levels" style minimums (1) are never scaled.
+export const FULL_VALUE_LEVEL = 65;
+export const MIN_LEVEL_SCALE = 0.3;
+
+export function levelScale(level: number | undefined): number {
+  if (!level) return 1;
+  return Math.min(1, Math.max(MIN_LEVEL_SCALE, level / FULL_VALUE_LEVEL));
+}
+
+export function scaleRulesForLevel(
+  rules: ValuedStat[],
+  level: number | undefined,
+): ValuedStat[] {
+  const scale = levelScale(level);
+  if (scale === 1) return rules;
+  return rules.map((r) =>
+    r.min != null && r.min > 1
+      ? { ...r, min: Math.round(r.min * scale * 10) / 10 }
+      : r,
+  );
+}
+
 export function smartSelectRules(item: ParsedItem): ValuedStat[] | undefined {
   if (item.rarity !== ItemRarity.Rare && item.rarity !== ItemRarity.Magic) {
     return undefined;
@@ -464,8 +489,12 @@ export function applySmartSelect(
   item: ParsedItem,
   filters: StatFilter[],
 ): boolean {
-  const rules = smartSelectRules(item);
-  if (!rules) return false;
+  const baseRules = smartSelectRules(item);
+  if (!baseRules) return false;
+  const rules = scaleRulesForLevel(
+    baseRules,
+    item.requires?.level || item.itemLevel,
+  );
 
   const picks = scoreFilters(filters, rules).slice(0, MAX_CHECKED);
   if (!picks.length) return false;
