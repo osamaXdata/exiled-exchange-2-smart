@@ -9,7 +9,7 @@ wands and staves; DPS and +levels on martial weapons) and unchecks the rest.
 - Turn it on or off: Settings > Price check > "Smart select".
 - Tune what counts as valuable: `renderer/src/web/price-check/filters/smart-select.ts`
   (weights and minimum values per item type).
-- Levelling gear (required level 70 or lower) is compared with items whose REQUIRED level is at most 5 above yours (a required level 20 item: max 25), with no lower limit. Item level is not used for this. Stat minimums also scale by required level (item level only if the item has no level requirement).
+- Levelling gear (required level 70 or lower) is compared with items whose REQUIRED level is within 5 below or above yours (required level 20 searches 15-25). Item level is not used for this. Stat minimums also scale by required level (item level only if the item has no level requirement).
 - Minimum "valuable" values scale down for levelling gear (full at level 65, never below 30%).
 - On weapons, Physical/Total DPS already includes % physical damage, flat damage and attack speed, so those are not checked separately.
 - A "Suggested price" line under the results: about 10% under the typical cheapest similar listing, skipping bait prices (`renderer/src/web/price-check/trade/suggest-price.ts`).

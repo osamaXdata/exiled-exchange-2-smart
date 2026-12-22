@@ -30,16 +30,21 @@ const CATEGORIES_WITH_USEFUL_QUALITY = new Set([
 // Smart select checks "Required level: max X" for items up to this level.
 // Above it, buyers are endgame characters and the level no longer matters.
 export const SMART_REQ_LEVEL_CUTOFF = 70;
-// ...and compares with items needing up to this many REQUIRED levels more
-// (required level, never item level). No lower limit: an item that needs a
-// lower level with the same stats competes with yours for the same buyers.
-// One range for every item type: across all weapon types the next real base
-// upgrade comes about 6 levels later in the campaign (poe2db / Path of
-// Building base levels, Dec 2026). So a level 20 item searches "max 25".
-export const SMART_REQ_LEVEL_RANGE = 5;
+// ...and compares with items whose REQUIRED level (never item level) is
+// within this many levels below / above yours. A new weapon base comes
+// about every 6 levels in the campaign (poe2db / Path of Building base
+// levels, Dec 2026). Required level 20 searches 15-25.
+export const SMART_REQ_LEVEL_BELOW = 5;
+export const SMART_REQ_LEVEL_ABOVE = 5;
 
-export function smartMaxRequiredLevel(reqLevel: number): number {
-  return reqLevel + SMART_REQ_LEVEL_RANGE;
+export function smartRequiredLevelRange(reqLevel: number): {
+  min: number;
+  max: number;
+} {
+  return {
+    min: Math.max(1, reqLevel - SMART_REQ_LEVEL_BELOW),
+    max: reqLevel + SMART_REQ_LEVEL_ABOVE,
+  };
 }
 
 export interface CreateOptions {
@@ -325,11 +330,14 @@ export function createFilters(
         level: {
           // trade search uses this as "required level: max"
           value: smartReq
-            ? smartMaxRequiredLevel(item.requires.level)
+            ? smartRequiredLevelRange(item.requires.level).max
             : item.requires.level,
           // Smart select: levelling gear only.
           disabled: !smartReq,
         },
+        levelMin: smartReq
+          ? smartRequiredLevelRange(item.requires.level).min
+          : undefined,
       };
     }
   }

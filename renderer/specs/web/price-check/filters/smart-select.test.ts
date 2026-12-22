@@ -3,7 +3,7 @@ import { init } from "@/assets/data";
 import { setupTests } from "@specs/vitest.setup";
 import { beforeEach, describe, expect, it } from "vitest";
 import { initUiModFilters } from "@/web/price-check/filters/create-stat-filters";
-import { smartMaxRequiredLevel } from "@/web/price-check/filters/create-item-filters";
+import { smartRequiredLevelRange } from "@/web/price-check/filters/create-item-filters";
 import { createPresets } from "@/web/price-check/filters/create-presets";
 import { WandRareItem, RareItem } from "../../../Parser/items";
 
@@ -163,7 +163,7 @@ describe("smart select", () => {
     const lowReq = createPresets(lowItem, opts).presets[0].filters.requires;
     expect(lowReq?.level?.value).toBe(35);
     expect(lowReq?.level?.disabled).toBe(false);
-    expect(lowReq?.levelMin).toBeUndefined();
+    expect(lowReq?.levelMin).toBe(25);
 
     const lowOff = createPresets(lowItem, { ...opts, smartSelect: false })
       .presets[0].filters.requires;
@@ -205,8 +205,8 @@ Adds 5(4-6) to 11(9-13) Physical Damage
     expect(r.on.some((t) => t.includes("Dexterity"))).toBe(false);
   });
 
-  it("required level: no lower limit, max = required level + 5", () => {
-    expect(smartMaxRequiredLevel(16)).toBe(21);
-    expect(smartMaxRequiredLevel(27)).toBe(32);
+  it("required level range: -5 to +5", () => {
+    expect(smartRequiredLevelRange(20)).toEqual({ min: 15, max: 25 });
+    expect(smartRequiredLevelRange(3)).toEqual({ min: 1, max: 8 });
   });
 });

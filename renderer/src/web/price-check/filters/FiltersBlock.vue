@@ -67,7 +67,11 @@
         <filter-btn-numeric
           v-if="filters.requires?.level"
           :filter="filters.requires?.level"
-          name="Max required level:"
+          :name="
+            filters.requires?.levelMin != null
+              ? `Required level ${filters.requires.levelMin} –`
+              : 'Max required level:'
+          "
         />
         <filter-btn-numeric
           v-if="filters.stackSize"
