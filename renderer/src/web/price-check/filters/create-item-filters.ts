@@ -30,18 +30,16 @@ const CATEGORIES_WITH_USEFUL_QUALITY = new Set([
 // Smart select checks "Required level: max X" for items up to this level.
 // Above it, buyers are endgame characters and the level no longer matters.
 export const SMART_REQ_LEVEL_CUTOFF = 70;
-// ...and compares with items needing the same level up to this many levels
-// more. One range for every item type: across all weapon types the next real
-// base upgrade comes about 6 levels later in the campaign (poe2db / Path of
-// Building base levels, Dec 2026; bases 1-2 levels apart are alternatives,
-// not upgrades). So a level 20 item is compared with items for levels 20-25.
+// ...and compares with items needing up to this many REQUIRED levels more
+// (required level, never item level). No lower limit: an item that needs a
+// lower level with the same stats competes with yours for the same buyers.
+// One range for every item type: across all weapon types the next real base
+// upgrade comes about 6 levels later in the campaign (poe2db / Path of
+// Building base levels, Dec 2026). So a level 20 item searches "max 25".
 export const SMART_REQ_LEVEL_RANGE = 5;
 
-export function smartRequiredLevelRange(reqLevel: number): {
-  min: number;
-  max: number;
-} {
-  return { min: reqLevel, max: reqLevel + SMART_REQ_LEVEL_RANGE };
+export function smartMaxRequiredLevel(reqLevel: number): number {
+  return reqLevel + SMART_REQ_LEVEL_RANGE;
 }
 
 export interface CreateOptions {
@@ -323,18 +321,15 @@ export function createFilters(
     ) {
       const smartReq =
         opts.smartSelect && item.requires.level <= SMART_REQ_LEVEL_CUTOFF;
-      const range = smartReq
-        ? smartRequiredLevelRange(item.requires.level)
-        : undefined;
       filters.requires = {
         level: {
           // trade search uses this as "required level: max"
-          value: range ? range.max : item.requires.level,
-          // Smart select: compare with gear of the same base tier
-          // (levelling gear only).
-          disabled: !range,
+          value: smartReq
+            ? smartMaxRequiredLevel(item.requires.level)
+            : item.requires.level,
+          // Smart select: levelling gear only.
+          disabled: !smartReq,
         },
-        levelMin: range?.min,
       };
     }
   }
