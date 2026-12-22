@@ -327,7 +327,6 @@ const RULES = new Map<ItemCategory, ValuedStat[]>([
       RARITY,
     ],
   ],
-  [ItemCategory.Shield, [LIFE, ...DEF_PROPS, ELE_RES, CHAOS_RES, LVL_MELEE]],
   [ItemCategory.Buckler, [LIFE, ...DEF_PROPS, ELE_RES, CHAOS_RES]],
   [
     ItemCategory.TowerShield,
