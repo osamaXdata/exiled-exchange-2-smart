@@ -1,3 +1,4 @@
+import { BASE_LEVELS } from "./smart-base-levels";
 import type { ItemFilters } from "./interfaces";
 import { ParsedItem, ItemCategory, ItemRarity } from "@/parser";
 import { tradeTag } from "../trade/common";
@@ -30,10 +31,29 @@ const CATEGORIES_WITH_USEFUL_QUALITY = new Set([
 // Smart select checks "Required level: max X" for items up to this level.
 // Above it, buyers are endgame characters and the level no longer matters.
 export const SMART_REQ_LEVEL_CUTOFF = 70;
-// ...and compares with items needing the same level up to this many levels
-// more: buyers a bit above the item's level still want it, buyers below it
-// can't wear it. A level 20 item is compared with items for levels 20-25.
-export const SMART_REQ_LEVEL_WINDOW_UP = 5;
+// ...and compares with items for the same "base tier": from the item's base
+// level up to just before the next base of the same item class (a Skinning
+// Knife, level 16, is compared with daggers for levels 16-21 because the next
+// dagger base, Moon Dagger, is level 20; the range is never narrower than
+// SMART_REQ_LEVEL_MIN_WIDTH). Unknown bases use req .. req + MIN_WIDTH.
+export const SMART_REQ_LEVEL_MIN_WIDTH = 5;
+
+export function smartRequiredLevelRange(
+  baseName: string,
+  reqLevel: number,
+): { min: number; max: number } {
+  const base = BASE_LEVELS[baseName];
+  if (!base)
+    return { min: reqLevel, max: reqLevel + SMART_REQ_LEVEL_MIN_WIDTH };
+  const [baseLevel, next] = base;
+  const min = Math.min(baseLevel, reqLevel);
+  const max = Math.max(
+    next != null ? next - 1 : reqLevel + SMART_REQ_LEVEL_MIN_WIDTH,
+    min + SMART_REQ_LEVEL_MIN_WIDTH,
+    reqLevel,
+  );
+  return { min, max };
+}
 
 export interface CreateOptions {
   league: string;
@@ -314,17 +334,18 @@ export function createFilters(
     ) {
       const smartReq =
         opts.smartSelect && item.requires.level <= SMART_REQ_LEVEL_CUTOFF;
+      const range = smartReq
+        ? smartRequiredLevelRange(item.info.refName, item.requires.level)
+        : undefined;
       filters.requires = {
         level: {
           // trade search uses this as "required level: max"
-          value: smartReq
-            ? item.requires.level + SMART_REQ_LEVEL_WINDOW_UP
-            : item.requires.level,
-          // Smart select: compare with gear for about the same level
+          value: range ? range.max : item.requires.level,
+          // Smart select: compare with gear of the same base tier
           // (levelling gear only).
-          disabled: !smartReq,
+          disabled: !range,
         },
-        levelMin: smartReq ? item.requires.level : undefined,
+        levelMin: range?.min,
       };
     }
   }

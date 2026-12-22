@@ -9,7 +9,7 @@ wands and staves; DPS and +levels on martial weapons) and unchecks the rest.
 - Turn it on or off: Settings > Price check > "Smart select".
 - Tune what counts as valuable: `renderer/src/web/price-check/filters/smart-select.ts`
   (weights and minimum values per item type).
-- Levelling gear (required level 70 or lower) is compared with items needing the same level up to 5 levels more (a level 20 item: levels 20-25).
+- Levelling gear (required level 70 or lower) is compared with gear of the same base tier: from its base level up to just before the next base of the same item class and defence type (at least 5 levels wide). Base levels: `smart-base-levels.ts`, generated from Path of Building PoE2 data.
 - Minimum "valuable" values scale down for levelling gear (full at level 65, never below 30%).
 - On weapons, Physical/Total DPS already includes % physical damage, flat damage and attack speed, so those are not checked separately.
 - A "Suggested price" line under the results: about 10% under the typical cheapest similar listing, skipping bait prices (`renderer/src/web/price-check/trade/suggest-price.ts`).

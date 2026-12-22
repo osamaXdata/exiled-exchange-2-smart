@@ -3,6 +3,7 @@ import { init } from "@/assets/data";
 import { setupTests } from "@specs/vitest.setup";
 import { beforeEach, describe, expect, it } from "vitest";
 import { initUiModFilters } from "@/web/price-check/filters/create-stat-filters";
+import { smartRequiredLevelRange } from "@/web/price-check/filters/create-item-filters";
 import { createPresets } from "@/web/price-check/filters/create-presets";
 import { WandRareItem, RareItem } from "../../../Parser/items";
 
@@ -155,15 +156,15 @@ describe("smart select", () => {
       defaultAllSelected: false,
       smartSelect: true,
     };
-    const low = BOOTS.replace(
-      "Requires: Level 65",
-      "Requires: Level 30",
-    ).replace("Item Level: 80", "Item Level: 33");
+    const low = BOOTS.replace("Sandsworn Sandals", "Embossed Boots")
+      .replace("Requires: Level 65", "Requires: Level 30")
+      .replace("Item Level: 80", "Item Level: 33");
     const lowItem = parseClipboard(low)._unsafeUnwrap();
     const lowReq = createPresets(lowItem, opts).presets[0].filters.requires;
-    expect(lowReq?.level?.value).toBe(35);
+    // Embossed Boots: base 16, next evasion boots base 33; mods made it 30
+    expect(lowReq?.level?.value).toBe(32);
     expect(lowReq?.level?.disabled).toBe(false);
-    expect(lowReq?.levelMin).toBe(30);
+    expect(lowReq?.levelMin).toBe(16);
 
     const lowOff = createPresets(lowItem, { ...opts, smartSelect: false })
       .presets[0].filters.requires;
@@ -203,5 +204,27 @@ Adds 5(4-6) to 11(9-13) Physical Damage
     console.log("LOW BOW", r);
     expect(r.on.some((t) => t.includes("Physical DPS"))).toBe(true);
     expect(r.on.some((t) => t.includes("Dexterity"))).toBe(false);
+  });
+
+  it("required level range follows base tiers", () => {
+    // Skinning Knife 16, next dagger base Moon Dagger 20 -> min width 5
+    expect(smartRequiredLevelRange("Skinning Knife", 16)).toEqual({
+      min: 16,
+      max: 21,
+    });
+    // Engraved Knife 27, next Obsidian Dagger 33
+    expect(smartRequiredLevelRange("Engraved Knife", 27)).toEqual({
+      min: 27,
+      max: 32,
+    });
+    // mods raised the requirement above the next base
+    expect(smartRequiredLevelRange("Engraved Knife", 36)).toEqual({
+      min: 27,
+      max: 36,
+    });
+    expect(smartRequiredLevelRange("Not A Base", 20)).toEqual({
+      min: 20,
+      max: 25,
+    });
   });
 });
