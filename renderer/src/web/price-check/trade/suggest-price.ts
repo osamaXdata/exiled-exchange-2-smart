@@ -57,3 +57,16 @@ export const WORTHLESS_BELOW_EX = 1;
 export function isWorthless(suggestedDiv: number, exaltInDiv: number): boolean {
   return suggestedDiv < WORTHLESS_BELOW_EX * exaltInDiv;
 }
+
+// A whole-number price in one currency, ready to type into a Merchant's Tab.
+// Whole divines when that loses at most 10% of the value, else whole exalted.
+export function listPrice(
+  div: number,
+  exaltInDiv: number,
+): { amount: number; currency: "div" | "ex" } {
+  const wholeDiv = Math.floor(div);
+  if (wholeDiv >= 1 && wholeDiv / div >= 0.9) {
+    return { amount: wholeDiv, currency: "div" };
+  }
+  return { amount: Math.max(1, Math.floor(div / exaltInDiv)), currency: "ex" };
+}

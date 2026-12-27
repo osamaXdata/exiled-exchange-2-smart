@@ -20,3 +20,8 @@ wands and staves; DPS and +levels on martial weapons) and unchecks the rest.
   Exiled Exchange 2 defaults are kept.
 - Download: the latest release of this repo (`Exiled-Exchange-2-Smart.exe`).
   GitHub rebuilds it daily when the official app updates.
+
+## From osama's pricing guide (Dec 27)
+- Deflection ("Gain Deflection Rating equal to #% of Evasion Rating") is a valued stat on evasion helmets, body armour, gloves, boots and bucklers.
+- The suggested price also shows a ready-to-type whole-number price ("list at 182 exalted"): whole divines when that loses at most 10%, otherwise whole exalted.
+- A magic item, or a rare with an open prefix/suffix, that has a tier 1 stat gets a short note: "tier 1 stat, crafters may pay a bit more".

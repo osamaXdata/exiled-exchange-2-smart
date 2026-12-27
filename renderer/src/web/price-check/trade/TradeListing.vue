@@ -21,10 +21,19 @@
         <span class="text-gray-500">
           (similar items sell for under 1 exalted, not worth listing)
         </span>
+        <span v-if="craftingBase" class="text-yellow-400">
+          · has a tier 1 stat, crafters may pay a bit more</span
+        >
       </template>
       <template v-else-if="suggested">
         <span class="text-gray-400">Suggested price: </span>
         <span class="font-bold text-gray-100">{{ suggested.text }}</span>
+        <span v-if="suggested.listText" class="text-gray-300">
+          · list at <span class="font-bold">{{ suggested.listText }}</span>
+        </span>
+        <span v-if="craftingBase" class="text-yellow-400">
+          · tier 1 stat, crafters may pay a bit more</span
+        >
         <span class="text-gray-500">
           (cheapest similar ~{{ suggested.typicalText }}, from
           {{ suggested.used }} listings<template v-if="suggested.skipped"
@@ -180,7 +189,8 @@ import { useTradeApi } from "./trade-api";
 import { GEM, GRANTS_REAL_SKILL } from "@/parser/meta";
 import ItemSumPrice from "@/web/ui/ItemSumPrice.vue";
 import ExtractionValue from "./ExtractionValue.vue";
-import { isWorthless, suggestPrice } from "./suggest-price";
+import { isWorthless, listPrice, suggestPrice } from "./suggest-price";
+import { likelyCraftingBase } from "../filters/smart-select";
 import { getCurrencyDetailsId } from "../trends/getDetailsId";
 import { displayRounding, usePoeninja } from "@/web/background/Prices";
 
@@ -248,11 +258,21 @@ export default defineComponent({
       return {
         worthless: ex != null && isWorthless(res.div, ex),
         text: formatDiv(res.div),
+        listText: (() => {
+          if (ex == null) return undefined;
+          const lp = listPrice(res.div, ex);
+          return `${lp.amount} ${lp.currency === "div" ? "divine" : "exalted"}`;
+        })(),
         typicalText: formatDiv(res.typicalDiv),
         used: res.used,
         skipped: res.skippedAsBait,
       };
     });
+
+    const craftingBase = computed(
+      () =>
+        widget.value.smartSelect !== false && likelyCraftingBase(props.item),
+    );
 
     const showBrowser = inject<(url: string) => void>("builtin-browser")!;
 
@@ -295,6 +315,7 @@ export default defineComponent({
       smartSelect: computed(() => widget.value.smartSelect !== false),
       slowdownReady: computed(() => slowdown.isReady.value),
       suggested,
+      craftingBase,
       groupedResults: computed(() => {
         if (!slowdown.isReady.value) {
           return Array<undefined>(SHOW_RESULTS);

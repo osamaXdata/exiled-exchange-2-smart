@@ -46,6 +46,12 @@ const STR = v("+# total to Strength", 1, 25);
 const DEX = v("+# total to Dexterity", 1, 25);
 const INT = v("+# total to Intelligence", 1, 25);
 const MANA = v("+# total maximum Mana", 1, 100);
+// evasion armour suffix, (8-11)% at level 1 up to (24-26)% at 81 (PoB ModItem)
+const DEFLECT = v(
+  "Gain Deflection Rating equal to #% of Evasion Rating",
+  4,
+  18,
+);
 
 // item defence totals (armour pieces): only count when the piece is strong
 const DEF_PROPS = [
@@ -158,6 +164,7 @@ export const ROUND_DOWN: Record<string, number> = {
   "+# total maximum Energy Shield": 10,
   "#% total increased maximum Energy Shield": 10,
   "#% increased Rarity of Items found": 5,
+  "Gain Deflection Rating equal to #% of Evasion Rating": 5,
   "# to Spirit": 5,
   "#% increased Spirit": 5,
   "+# total to all Attributes": 5,
@@ -294,6 +301,7 @@ const RULES = new Map<ItemCategory, ValuedStat[]>([
     [
       LIFE,
       ...DEF_PROPS,
+      DEFLECT,
       ELE_RES,
       CHAOS_RES,
       LVL_MINION,
@@ -304,13 +312,14 @@ const RULES = new Map<ItemCategory, ValuedStat[]>([
   ],
   [
     ItemCategory.BodyArmour,
-    [LIFE, ...DEF_PROPS_BODY, SPIRIT, ELE_RES, CHAOS_RES, LVL_ALL],
+    [LIFE, ...DEF_PROPS_BODY, SPIRIT, ELE_RES, CHAOS_RES, LVL_ALL, DEFLECT],
   ],
   [
     ItemCategory.Gloves,
     [
       LIFE,
       ...DEF_PROPS,
+      DEFLECT,
       ELE_RES,
       CHAOS_RES,
       ATTACK_SPEED,
@@ -328,12 +337,13 @@ const RULES = new Map<ItemCategory, ValuedStat[]>([
       v("#% increased Movement Speed", 12, 20),
       LIFE,
       ...DEF_PROPS,
+      DEFLECT,
       ELE_RES,
       CHAOS_RES,
       RARITY,
     ],
   ],
-  [ItemCategory.Buckler, [LIFE, ...DEF_PROPS, ELE_RES, CHAOS_RES]],
+  [ItemCategory.Buckler, [LIFE, ...DEF_PROPS, ELE_RES, CHAOS_RES, DEFLECT]],
   [
     ItemCategory.TowerShield,
     [LIFE, ...DEF_PROPS, ELE_RES, CHAOS_RES, LVL_MELEE],
@@ -522,4 +532,31 @@ export function applySmartSelect(
     roll.default.min = min;
   }
   return true;
+}
+
+// A magic item, or a rare with an open prefix or suffix, that has a tier 1
+// prefix/suffix may be worth more to crafters than its finished-item price
+// (tiers need the advanced item copy; T1 = best tier in the game).
+export function likelyCraftingBase(item: ParsedItem): boolean {
+  if (item.rarity !== ItemRarity.Magic && item.rarity !== ItemRarity.Rare)
+    return false;
+  if (item.isCorrupted || item.isSanctified || item.isUnidentified)
+    return false;
+  let prefixes = 0;
+  let suffixes = 0;
+  let hasT1 = false;
+  for (const mod of item.newMods) {
+    const gen = mod.info.generation;
+    if (gen !== "prefix" && gen !== "suffix") continue;
+    if (gen === "prefix") prefixes++;
+    else suffixes++;
+    if (mod.info.tier === 1) hasT1 = true;
+  }
+  if (!hasT1) return false;
+  const maxPerSide = item.rarity === ItemRarity.Magic ? 1 : 3;
+  return (
+    item.rarity === ItemRarity.Magic ||
+    prefixes < maxPerSide ||
+    suffixes < maxPerSide
+  );
 }

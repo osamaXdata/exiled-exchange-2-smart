@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isWorthless,
+  listPrice,
   suggestPrice,
 } from "@/web/price-check/trade/suggest-price";
 
@@ -33,5 +34,16 @@ describe("suggestPrice", () => {
     const exInDiv = 1 / 350;
     expect(isWorthless(0.5 / 350, exInDiv)).toBe(true);
     expect(isWorthless(3 / 350, exInDiv)).toBe(false);
+  });
+});
+
+describe("listPrice", () => {
+  const ex = 1 / 365; // 1 exalted in divines
+  it("whole divines when little is lost", () => {
+    expect(listPrice(3.2, ex)).toEqual({ amount: 3, currency: "div" });
+  });
+  it("whole exalted otherwise", () => {
+    expect(listPrice(0.5, ex)).toEqual({ amount: 182, currency: "ex" });
+    expect(listPrice(1.5, ex)).toEqual({ amount: 547, currency: "ex" });
   });
 });

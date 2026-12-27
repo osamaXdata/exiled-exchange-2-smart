@@ -1,5 +1,8 @@
-import { smartMinimum } from "@/web/price-check/filters/smart-select";
-import { parseClipboard } from "@/parser";
+import {
+  smartMinimum,
+  likelyCraftingBase,
+} from "@/web/price-check/filters/smart-select";
+import { ItemRarity, ParsedItem, parseClipboard } from "@/parser";
 import { init } from "@/assets/data";
 import { setupTests } from "@specs/vitest.setup";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -217,5 +220,28 @@ Adds 5(4-6) to 11(9-13) Physical Damage
     expect(smartMinimum(res, 35)).toBe(30);
     expect(smartMinimum(life, 38)).toBe(33);
     expect(smartMinimum(life, 95)).toBe(90);
+  });
+
+  it("flags a magic item with a tier 1 stat as a possible crafting base", () => {
+    const base = {
+      rarity: ItemRarity.Magic,
+      newMods: [{ info: { generation: "prefix", tier: 1 } }],
+    } as unknown as ParsedItem;
+    expect(likelyCraftingBase(base)).toBe(true);
+    const low = {
+      ...base,
+      newMods: [{ info: { generation: "prefix", tier: 4 } }],
+    } as unknown as ParsedItem;
+    expect(likelyCraftingBase(low)).toBe(false);
+    const full = {
+      rarity: ItemRarity.Rare,
+      newMods: [1, 2, 3, 4, 5, 6].map((i) => ({
+        info: {
+          generation: i <= 3 ? "prefix" : "suffix",
+          tier: i === 1 ? 1 : 3,
+        },
+      })),
+    } as unknown as ParsedItem;
+    expect(likelyCraftingBase(full)).toBe(false);
   });
 });
